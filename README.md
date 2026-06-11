@@ -220,13 +220,3 @@ Antes de tomar qualquer decisão de investimento, consulte fontes oficiais e, se
 ├── README.md
 └── .gitignore
 ```
-
-## Licença
-
-Defina a licença antes de publicar como projeto aberto. Sugestões comuns:
-
-- MIT
-- Apache 2.0
-- GPLv3
-
-Caso não tenha certeza, mantenha sem licença até escolher conscientemente.
