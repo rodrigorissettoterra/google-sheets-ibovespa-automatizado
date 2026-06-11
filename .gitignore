@@ -1,0 +1,11 @@
+# Arquivos locais e temporários
+.DS_Store
+Thumbs.db
+*.log
+
+# Configurações locais de editor
+.vscode/
+.idea/
+
+# Google Apps Script local, caso use clasp futuramente
+.clasp.json
