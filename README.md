@@ -1,218 +1,199 @@
-# Automatizador IBOVESPA no Google Planilhas
+# Automated IBOVESPA Tracker for Google Sheets
 
-Projeto em **Google Apps Script** para automatizar uma planilha com a composição atual do **Índice Ibovespa (IBOV)**, cotações via `GOOGLEFINANCE`, Dividend Yield calculado e data do último pagamento de proventos.
+> **A Google Apps Script automation that keeps a Google Sheet synchronized with the current IBOVESPA composition, market prices, dividend yield estimates, and recent cash distributions.**
 
-A solução foi pensada para uma planilha simples, com atualização rápida e sem uso de ferramentas pagas.
+The project was designed as a lightweight, low-cost way to maintain an operational stock-monitoring spreadsheet using public data sources and native Google Sheets capabilities.
 
-## Objetivo
+<p>
+  <img src="https://img.shields.io/badge/Google%20Apps%20Script-Automation-4285F4?logo=google&logoColor=white" alt="Google Apps Script">
+  <img src="https://img.shields.io/badge/Google%20Sheets-Workflow-34A853?logo=googlesheets&logoColor=white" alt="Google Sheets">
+  <img src="https://img.shields.io/badge/B3-IBOVESPA-blue" alt="B3 IBOVESPA">
+</p>
 
-Manter uma aba do Google Planilhas atualizada com os papéis que compõem o IBOVESPA, trazendo automaticamente:
+---
 
-| Coluna | Informação |
-|---|---|
-| A | Código do papel |
-| B | Nome da ação/empresa |
-| C | Tipo do papel |
-| D | Cotação atual |
-| E | DY calculado |
-| F | Data do último pagamento de proventos |
+## The problem
 
-A coluna **Cotação** fica sob controle da própria planilha, usando `GOOGLEFINANCE`. O script **não altera a coluna D**, para evitar problemas de localidade, fórmulas em português e separadores `;`.
+Maintaining a spreadsheet with the current IBOVESPA constituents, prices, and recent dividend information manually is repetitive and error-prone.
 
-## Como funciona
+This project automates that workflow while keeping the spreadsheet itself as the user interface.
 
-O projeto usa três fontes gratuitas:
+```text
+B3
+├── IBOV composition
+└── cash distributions
+        ↓
+Google Apps Script
+        ↓
+Google Sheets
+        ↑
+GOOGLEFINANCE
+        │
+Yahoo Finance fallback
+```
 
-1. **B3**  
-   Usada para buscar a composição atual do IBOVESPA e os registros de proventos em dinheiro.
+---
 
-2. **GOOGLEFINANCE**  
-   Usado diretamente na planilha para buscar a cotação atual do papel.
+## What the automation does
 
-3. **Yahoo Finance**  
-   Usado apenas como fallback gratuito para cotação no cálculo do DY, caso a cotação da planilha ainda não tenha carregado no momento da atualização.
+The script:
 
-## Estrutura esperada da planilha
+1. retrieves the current IBOVESPA composition from B3;
+2. preserves the spreadsheet column responsible for `GOOGLEFINANCE` prices;
+3. fills ticker, company name, and security type;
+4. reads the current quotation available in the spreadsheet;
+5. retrieves cash-distribution records from B3;
+6. calculates an approximate trailing dividend yield;
+7. stores the latest payment date;
+8. exposes commands through a custom Google Sheets menu;
+9. can create or remove a daily scheduled update trigger.
 
-Crie uma aba chamada:
+---
+
+## Spreadsheet structure
+
+The expected sheet is named:
 
 ```text
 IBOVESPA
 ```
 
-A linha 1 deve conter os cabeçalhos:
+with the following columns:
 
-```text
-Código | Ação | Tipo | Cotação | DY | Data Último Pag
-```
+| Column | Information |
+|---|---|
+| A | Ticker |
+| B | Company |
+| C | Security type |
+| D | Current price |
+| E | Dividend Yield |
+| F | Last payment date |
 
-A estrutura final deve ficar assim:
+The script intentionally does **not** overwrite column `D`.
 
-| A | B | C | D | E | F |
-|---|---|---|---|---|---|
-| Código | Ação | Tipo | Cotação | DY | Data Último Pag |
+The current price remains under spreadsheet control using `GOOGLEFINANCE`, avoiding unnecessary manipulation of formulas and locale-specific separators from Apps Script.
 
-## Fórmula da cotação
-
-A coluna **D** não é controlada pelo script.
-
-Digite manualmente em `D2`:
+Example formula for `D2` in a Portuguese-locale Google Sheet:
 
 ```excel
 =SE(A2="";"";GOOGLEFINANCE(CONCATENAR("BVMF:";A2);"PRICE"))
 ```
 
-Depois arraste/copie a fórmula para baixo até onde desejar.
+---
 
-O script preserva a coluna D e não apaga, não copia e não sobrescreve essa coluna.
+## Data sources
 
-## O que o script atualiza
+### B3
 
-Quando a rotina é executada, o script:
+Used for:
 
-1. Busca a carteira atual do IBOVESPA na B3.
-2. Limpa somente as colunas:
-   - `A:C`
-   - `E:F`
-3. Mantém a coluna `D` intacta.
-4. Preenche:
-   - Código
-   - Ação
-   - Tipo
-5. Lê a cotação atual da coluna D.
-6. Busca os proventos do papel na B3.
-7. Calcula o DY.
-8. Preenche:
-   - DY
-   - Data Último Pag
+- the current IBOVESPA portfolio composition;
+- cash-distribution records used by the project.
 
-## Como o DY é calculado
+### GOOGLEFINANCE
 
-O DY não vem pronto de uma fonte externa.
+Used directly in Google Sheets to obtain the current market quotation.
 
-Ele é calculado pelo script com a seguinte lógica:
+### Yahoo Finance
+
+Used only as a free fallback for quotation data during dividend-yield calculation when the spreadsheet price is not yet available.
+
+---
+
+## Dividend Yield calculation
+
+The script does not consume a ready-made DY value.
+
+It calculates:
 
 ```text
-DY = soma dos proventos pagos nos últimos 12 meses / cotação atual
+Dividend Yield =
+Cash distributions paid during the last 12 months
+--------------------------------------------------
+Current quotation
 ```
 
-Exemplo:
+This should be interpreted as a **practical screening indicator**, not as an official valuation metric.
 
-```text
-Cotação atual: R$ 20,00
+Different providers may report different DY values because of differences in:
 
-Proventos pagos nos últimos 12 meses:
-R$ 0,30
-R$ 0,20
-R$ 0,50
+- reference dates;
+- price methodology;
+- corporate-action treatment;
+- time windows;
+- data adjustments.
 
-Soma dos proventos: R$ 1,00
+---
 
-DY = 1,00 / 20,00
-DY = 0,05
-DY = 5,00%
-```
+## Last payment date
 
-## Observação importante sobre o DY
+The most recent valid distribution date is stored in the spreadsheet.
 
-Este DY é um **indicador prático**, não uma métrica oficial de valuation.
-
-Ele serve principalmente para identificar:
-
-- se o papel possui histórico recente de pagamento;
-- se houve pagamento de proventos;
-- qual foi a data mais recente de pagamento;
-- se vale conferir manualmente o papel antes de uma análise mais detalhada.
-
-O valor pode ser diferente do DY exibido em sites como Fundamentus, Status Invest, bancos ou corretoras, pois cada fonte pode usar metodologia, janela temporal, cotação de referência e ajustes próprios.
-
-## Data Último Pag
-
-A coluna **Data Último Pag** é preenchida a partir dos registros de proventos encontrados na B3.
-
-O script busca a maior data de pagamento válida, considerando apenas pagamentos já realizados quando a configuração abaixo está como `false`:
+By default, the configuration can restrict the result to payments that have already occurred:
 
 ```javascript
 considerarPagamentosFuturos: false
 ```
 
-Se quiser considerar também pagamentos futuros já anunciados, altere para:
+To include future announced payments:
 
 ```javascript
 considerarPagamentosFuturos: true
 ```
 
-## Como instalar
+---
 
-1. Abra sua planilha no Google Planilhas.
-2. Crie ou confirme a aba chamada `IBOVESPA`.
-3. Configure os cabeçalhos na linha 1.
-4. Digite a fórmula de cotação em `D2`.
-5. Vá em:
+## Google Sheets menu
 
-```text
-Extensões > Apps Script
-```
+After installation, the script creates a custom **IBOVESPA** menu with operational actions such as:
 
-6. Apague o conteúdo padrão.
-7. Cole o conteúdo do arquivo `Code.gs`.
-8. Clique em **Salvar**.
-9. Volte para a planilha.
-10. Recarregue a página.
-11. Use o menu:
-
-```text
-IBOVESPA > Atualizar carteira, DY e proventos
-```
-
-Na primeira execução, o Google pedirá autorização para o script.
-
-## Menu criado na planilha
-
-Depois de instalado, o script cria um menu chamado **IBOVESPA** com as opções:
-
-| Opção | Função |
+| Action | Purpose |
 |---|---|
-| Atualizar carteira, DY e proventos | Atualiza a carteira do IBOVESPA, DY e data do último pagamento |
-| Testar B3 proventos com ABEV3 | Faz um teste usando ABEV3 |
-| Diagnosticar proventos ABEV3 | Exibe nos registros os campos brutos retornados pela B3 |
-| Criar atualização diária | Cria um gatilho diário de atualização |
-| Remover atualização diária | Remove o gatilho diário |
+| Update portfolio, DY and distributions | Runs the main synchronization workflow |
+| Test B3 distributions with ABEV3 | Executes a focused test |
+| Diagnose ABEV3 distributions | Exposes returned fields for troubleshooting |
+| Create daily update | Installs a scheduled trigger |
+| Remove daily update | Removes the scheduled trigger |
 
-## Atualização diária automática
+---
 
-Para criar uma atualização automática diária:
+## Daily automation
 
-```text
-IBOVESPA > Criar atualização diária
-```
+The project can create a Google Apps Script trigger that runs approximately once per day around 8 a.m.
 
-O script criará um gatilho para rodar uma vez por dia, aproximadamente às 8h.
+This turns the spreadsheet into a lightweight scheduled data workflow without requiring a dedicated server.
 
-Para remover:
+---
 
-```text
-IBOVESPA > Remover atualização diária
-```
+## Installation
 
-## Cuidados e limitações
+1. Create or open a Google Sheet.
+2. Create a sheet named `IBOVESPA`.
+3. Add the expected headers to row 1.
+4. Add the `GOOGLEFINANCE` formula to column `D`.
+5. Open **Extensions → Apps Script**.
+6. Replace the default script with the contents of [`Code.gs`](./Code.gs).
+7. Save the project.
+8. Reload the spreadsheet.
+9. Authorize the script on first execution.
+10. Use the custom **IBOVESPA** menu to run the workflow.
 
-- Esta solução depende de endpoints públicos usados pelas páginas da B3.
-- Esses endpoints podem mudar sem aviso.
-- A coluna de cotação depende do `GOOGLEFINANCE`, que pode ter atraso ou indisponibilidade temporária.
-- O Yahoo Finance é usado apenas como fallback gratuito para cotação no cálculo do DY.
-- O DY calculado é aproximado e serve como triagem.
-- Esta planilha não substitui consulta oficial aos comunicados das empresas, documentos da B3 ou análise financeira detalhada.
+---
 
-## Não é recomendação de investimento
+## What this project demonstrates
 
-Este projeto tem finalidade educacional, informativa e operacional.
+- workflow automation with Google Apps Script;
+- integration with public market-data sources;
+- defensive use of fallback data sources;
+- separation between spreadsheet formulas and script-controlled fields;
+- scheduled execution through triggers;
+- lightweight operational data pipelines;
+- practical handling of financial-data limitations;
+- user-facing automation without paid infrastructure.
 
-Ele não representa recomendação de compra, venda ou manutenção de ativos financeiros.
+---
 
-Antes de tomar qualquer decisão de investimento, consulte fontes oficiais e, se necessário, um profissional habilitado.
-
-## Estrutura do repositório
+## Repository structure
 
 ```text
 .
@@ -220,3 +201,32 @@ Antes de tomar qualquer decisão de investimento, consulte fontes oficiais e, se
 ├── README.md
 └── .gitignore
 ```
+
+---
+
+## Limitations
+
+- the solution depends on public endpoints used by B3 pages, which may change without notice;
+- `GOOGLEFINANCE` may experience delays or temporary unavailability;
+- Yahoo Finance is only a fallback source in this implementation;
+- the calculated DY is approximate and intended for screening;
+- the workflow is not a substitute for official issuer disclosures or B3 documentation.
+
+---
+
+## Disclaimer
+
+This project is intended for **educational, informational, and operational purposes only**.
+
+It does not constitute financial advice or a recommendation to buy, sell, or hold any security.
+
+---
+
+## Author
+
+**Rodrigo Terra**
+
+Data & AI professional interested in automation, analytics, data products, Artificial Intelligence, and quantitative decision-support systems.
+
+- GitHub: [Rodrigo Terra](https://github.com/rodrigorissettoterra)
+- LinkedIn: [Rodrigo Terra](https://www.linkedin.com/in/rodrigo-rissetto-terra/)
